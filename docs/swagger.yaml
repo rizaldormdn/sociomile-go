@@ -1,0 +1,748 @@
+basePath: /
+definitions:
+  dto.AgentReplyRequest:
+    properties:
+      message:
+        type: string
+    required:
+    - message
+    type: object
+  dto.AssignAgentRequest:
+    properties:
+      agent_id:
+        type: integer
+      status:
+        type: string
+    type: object
+  dto.ConversationDetail:
+    properties:
+      assignedAgentId:
+        type: integer
+      channel:
+        type: string
+      createdAt:
+        type: string
+      customerId:
+        type: integer
+      id:
+        type: integer
+      name:
+        type: string
+      status:
+        type: string
+      tenantId:
+        type: integer
+      updatedAt:
+        type: string
+    type: object
+  dto.ConversationListItem:
+    properties:
+      assignedAgentId:
+        type: integer
+      channel:
+        type: string
+      createdAt:
+        type: string
+      customerId:
+        type: integer
+      escalateToTicket:
+        type: integer
+      id:
+        type: integer
+      lastMessage:
+        $ref: '#/definitions/dto.LastMessageResponse'
+      name:
+        type: string
+      status:
+        type: string
+      tenantId:
+        type: integer
+      ticketPriority:
+        type: string
+      ticketStatus:
+        type: string
+      unreadCount:
+        type: integer
+      updatedAt:
+        type: string
+    type: object
+  dto.CreateTenantRequest:
+    properties:
+      name:
+        type: string
+    required:
+    - name
+    type: object
+  dto.EscalateRequest:
+    properties:
+      description:
+        type: string
+      priority:
+        enum:
+        - low
+        - medium
+        - high
+        type: string
+      title:
+        type: string
+    required:
+    - priority
+    - title
+    type: object
+  dto.LastMessageResponse:
+    properties:
+      channel:
+        type: string
+      createdAt:
+        type: string
+      message:
+        type: string
+      senderType:
+        type: string
+      unreadCount:
+        type: integer
+    type: object
+  dto.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  dto.LoginResponseData:
+    properties:
+      accessToken:
+        type: string
+      refreshToken:
+        type: string
+    type: object
+  dto.RegisterRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+      role:
+        type: string
+      tenanId:
+        type: integer
+    required:
+    - email
+    - password
+    - role
+    - tenanId
+    type: object
+  dto.RegisterResponseData:
+    properties:
+      userId:
+        type: integer
+    type: object
+  dto.TenantResponse:
+    properties:
+      createdAt:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
+  dto.TicketResponse:
+    properties:
+      assignedAgentId:
+        type: integer
+      conversationId:
+        type: integer
+      createdAt:
+        type: string
+      description:
+        type: string
+      id:
+        type: integer
+      priority:
+        type: string
+      status:
+        type: string
+      tenantId:
+        type: integer
+      title:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  dto.UpdateTicketStatusRequest:
+    properties:
+      status:
+        enum:
+        - open
+        - in_progress
+        - resolve
+        - closed
+        type: string
+    required:
+    - status
+    type: object
+  dto.WebhookRequest:
+    properties:
+      channel:
+        type: string
+      customer_external_id:
+        type: string
+      customer_name:
+        type: string
+      media_url:
+        type: string
+      message:
+        type: string
+      message_type:
+        type: string
+      sent_at:
+        type: string
+      tenant_id:
+        type: integer
+    required:
+    - channel
+    - customer_external_id
+    - customer_name
+    - message_type
+    - tenant_id
+    type: object
+  dto.WebhookResponse:
+    properties:
+      conversation_id:
+        type: integer
+      message_id:
+        type: integer
+      status:
+        type: string
+    type: object
+  response.DataWrapper-any:
+    properties:
+      data: {}
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.DataWrapper-array_dto_ConversationListItem:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dto.ConversationListItem'
+        type: array
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.DataWrapper-array_dto_TenantResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dto.TenantResponse'
+        type: array
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.DataWrapper-array_dto_TicketResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dto.TicketResponse'
+        type: array
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.DataWrapper-dto_ConversationDetail:
+    properties:
+      data:
+        $ref: '#/definitions/dto.ConversationDetail'
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.DataWrapper-dto_LoginResponseData:
+    properties:
+      data:
+        $ref: '#/definitions/dto.LoginResponseData'
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.DataWrapper-dto_RegisterResponseData:
+    properties:
+      data:
+        $ref: '#/definitions/dto.RegisterResponseData'
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.DataWrapper-dto_TenantResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.TenantResponse'
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.DataWrapper-dto_TicketResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.TicketResponse'
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.DataWrapper-dto_WebhookResponse:
+    properties:
+      data:
+        $ref: '#/definitions/dto.WebhookResponse'
+      message:
+        type: string
+      meta:
+        $ref: '#/definitions/response.Meta'
+      success:
+        type: boolean
+    type: object
+  response.Meta:
+    properties:
+      has_next:
+        type: boolean
+      has_prev:
+        type: boolean
+      limit:
+        type: integer
+      page:
+        type: integer
+      total:
+        type: integer
+      total_page:
+        type: integer
+    type: object
+host: localhost:7001
+info:
+  contact: {}
+  description: Customer support platform
+  title: Sociomile API
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Login request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-dto_LoginResponseData'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      summary: Login user
+      tags:
+      - Auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Register request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.DataWrapper-dto_RegisterResponseData'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      summary: Register user
+      tags:
+      - Auth
+  /channel/webhook:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Webhook request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.WebhookRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-dto_WebhookResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      summary: Incoming message webhook
+      tags:
+      - Channel
+  /conversations:
+    get:
+      parameters:
+      - description: Filter by status (open/assigned/closed)
+        in: query
+        name: status
+        type: string
+      - description: Filter by agent ID
+        in: query
+        name: assigned_agent
+        type: integer
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-array_dto_ConversationListItem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      security:
+      - BearerAuth: []
+      summary: Get all conversations
+      tags:
+      - Conversation
+  /conversations/{id}:
+    get:
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-dto_ConversationDetail'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      security:
+      - BearerAuth: []
+      summary: Get conversation detail
+      tags:
+      - Conversation
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Assign request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AssignAgentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      security:
+      - BearerAuth: []
+      summary: Assign agent to conversation
+      tags:
+      - Conversation
+  /conversations/{id}/escalate:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Escalate request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.EscalateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.DataWrapper-dto_TicketResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      security:
+      - BearerAuth: []
+      summary: Escalate conversation to ticket
+      tags:
+      - Ticket
+  /conversations/{id}/messages:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Reply request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.AgentReplyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      security:
+      - BearerAuth: []
+      summary: Agent reply to conversation
+      tags:
+      - Conversation
+  /conversations/{id}/read:
+    patch:
+      parameters:
+      - description: Conversation ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      security:
+      - BearerAuth: []
+      summary: Mark conversation as read
+      tags:
+      - Conversation
+  /tenants:
+    get:
+      parameters:
+      - default: 1
+        description: Page
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Limit
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-array_dto_TenantResponse'
+      summary: Get all tenants
+      tags:
+      - Tenant
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Create tenant request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateTenantRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/response.DataWrapper-dto_TenantResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      summary: Create tenant
+      tags:
+      - Tenant
+  /tenants/{id}:
+    get:
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-dto_TenantResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      summary: Get tenant by ID
+      tags:
+      - Tenant
+  /tickets:
+    get:
+      parameters:
+      - default: 1
+        description: Page number
+        in: query
+        name: page
+        type: integer
+      - default: 10
+        description: Items per page
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-array_dto_TicketResponse'
+      security:
+      - BearerAuth: []
+      summary: Get all tickets
+      tags:
+      - Ticket
+  /tickets/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      parameters:
+      - description: Ticket ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Update status request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateTicketStatusRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.DataWrapper-any'
+      security:
+      - BearerAuth: []
+      summary: Update ticket status (admin only)
+      tags:
+      - Ticket
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
