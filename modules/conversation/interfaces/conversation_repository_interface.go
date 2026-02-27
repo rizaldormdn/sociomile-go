@@ -7,6 +7,9 @@ import (
 	"time"
 )
 
+// ConversationRepositoryInterface mendefinisakn contract untuk operasi antara service layer dan data access ayer (repository)
+// Interface ini memastikan bahwa service layer dapat berinteraksi dengan data repository tanpa tergantung pada implementasi spesifik, 
+// sehingga memudahkan pengujian dan pemeliharaan kode.
 type ConversationRepositoryInterface interface {
 	FindAll(ctx context.Context, tenantID, userID uint, filter dto.ConversationListRequest, role string) ([]dto.ConversationRow, int64, error)
 	FindByID(ctx context.Context, tenantID, id uint) (*dto.ConversationDetail, error)

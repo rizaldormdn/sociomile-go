@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sociomile/middleware"
 	"sociomile/modules/auth/dto"
 	"sociomile/modules/auth/services"
 	"sociomile/pkg/response"
@@ -78,6 +79,21 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	}
 
 	response.Success(c, "Login successful", dto.LoginResponseData{
-		AccessToken: token,
+		AccessToken:  token.AccessToken,
+		RefreshToken: token.RefreshToken,
 	}, nil)
+}
+
+func (h *AuthHandler) FindAgent(c *gin.Context) {
+	ctx := c.Request.Context()
+	tenantID := middleware.GetTenantIDFromContext(ctx)
+	log.Printf("AuthHandler FindAgent called with tenantID=%d", tenantID)
+	agents, err := h.authService.FindAgent(ctx, tenantID)
+	log.Printf("AuthHandler FindAgent called with tenantID=%d", tenantID)
+	if err != nil {
+		response.HandleError(c, err)
+		return
+	}
+	log.Printf("AuthHandler FindAgent called with tenantID=%d", tenantID)
+	response.Success(c, "Agents retrieved successfully", agents, nil)
 }

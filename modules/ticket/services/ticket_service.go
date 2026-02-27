@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sociomile/middleware"
 	conversationRepositoryInterface "sociomile/modules/conversation/interfaces"
 	"sociomile/modules/ticket/dto"
 	ticketRepositoryInterface "sociomile/modules/ticket/interfaces"
@@ -42,6 +41,8 @@ func (s *TicketService) Escalate(
 	ctx context.Context,
 	tenantID, conversationID, agentID uint,
 	req dto.EscalateRequest,
+	actorID uint,
+	actorRole string,
 ) (*dto.TicketResponse, error) {
 	slog.InfoContext(ctx, "Escalating conversation to ticket",
 		"tenant_id", tenantID,
@@ -91,9 +92,6 @@ func (s *TicketService) Escalate(
 		"conversation_id", conversationID,
 	)
 
-	actorID := middleware.GetUserIDFromContext(ctx)
-	actorRole := middleware.GetRoleFromContext(ctx)
-
 	s.publisher.Publish(ctx, events.Event{
 		TenantID:     tenantID,
 		EventType:    events.ConversationEscalated,
@@ -131,19 +129,17 @@ func (s *TicketService) Escalate(
 	}, nil
 }
 
-func (s *TicketService) GetAll(ctx context.Context, tenantID uint, page, limit int) ([]dto.TicketResponse, int64, error) {
+func (s *TicketService) GetAll(
+	ctx context.Context,
+	tenantID uint,
+	page, limit int,
+) ([]dto.TicketResponse, int64, error) {
 	if page <= 0 {
 		page = 1
 	}
 	if limit <= 0 || limit > 100 {
 		limit = 10
 	}
-
-	slog.InfoContext(ctx, "Fetching tickets",
-		"tenant_id", tenantID,
-		"page", page,
-		"limit", limit,
-	)
 
 	tickets, total, err := s.ticketRepositoryInterface.FindAll(ctx, tenantID, page, limit)
 	if err != nil {
@@ -156,35 +152,22 @@ func (s *TicketService) GetAll(ctx context.Context, tenantID uint, page, limit i
 		result = append(result, *row.ToTicketResponse())
 	}
 
-	slog.InfoContext(ctx, "Tickets fetched successfully",
-		"tenant_id", tenantID,
-		"total", total,
-		"returned", len(result),
-	)
-
 	return result, total, nil
 }
 
 func (s *TicketService) UpdateStatus(
 	ctx context.Context,
-	tenantID, ticketID, userID uint,
-	role, status string,
+	tenantID, ticketID, actorID uint,
+	actorRole, status string,
 ) error {
-	if role != "admin" {
+	if actorRole != "admin" {
 		slog.WarnContext(ctx, "Unauthorized ticket status update attempt",
-			"user_id", userID,
-			"role", role,
+			"actor_id", actorID,
+			"role", actorRole,
 			"ticket_id", ticketID,
 		)
 		return ErrUnauthorized
 	}
-
-	slog.InfoContext(ctx, "Updating ticket status",
-		"tenant_id", tenantID,
-		"ticket_id", ticketID,
-		"user_id", userID,
-		"new_status", status,
-	)
 
 	ticket, err := s.ticketRepositoryInterface.FindByID(ctx, tenantID, ticketID)
 	if err != nil {
@@ -205,9 +188,6 @@ func (s *TicketService) UpdateStatus(
 		"ticket_id", ticketID,
 		"new_status", status,
 	)
-
-	actorID := middleware.GetUserIDFromContext(ctx)
-	actorRole := middleware.GetRoleFromContext(ctx)
 
 	s.publisher.Publish(ctx, events.Event{
 		TenantID:     tenantID,

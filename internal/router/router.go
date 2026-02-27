@@ -74,6 +74,11 @@ func setupRoutes(r *gin.Engine, h *Handlers) {
 	{
 		api.POST("/ws/ticket", h.WebSocket.IssueTicket)
 		api.POST("/conversations/:id/subscribe", h.WebSocket.SubscribeToConversation)
+
+		user := api.Group("/user")
+		{
+			user.GET("/agents", middleware.RoleMiddleware("admin"), h.Auth.FindAgent)
+		}
 		// Conversations
 		conversations := api.Group("/conversations")
 		{
@@ -81,7 +86,7 @@ func setupRoutes(r *gin.Engine, h *Handlers) {
 			conversations.GET("/:id", h.Conversation.GetByID)
 			conversations.POST("/:id/message", h.Conversation.AgentReply)
 			conversations.PATCH("/:id/assign", h.Conversation.AssignAgent)
-			conversations.PATCH("/:id/status", h.Conversation.UpdateStatus)
+			conversations.PATCH("/:id/status", middleware.RoleMiddleware("agent", "admin"), h.Conversation.UpdateStatus)
 			conversations.PATCH("/:id/read", h.Conversation.MarkAsRead)
 			conversations.POST("/:id/escalate",
 				middleware.RoleMiddleware("agent"),

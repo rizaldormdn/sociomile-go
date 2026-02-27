@@ -20,6 +20,14 @@ type LoginResponseData struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+type UserAgentData struct {
+	ID       uint   `json:"id"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Role     string `json:"role"`
+	Status   string `json:"status"`
+}
+
 type UserProfileData struct {
 	ID        uint      `json:"id"`
 	Username  string    `json:"username"`
@@ -36,4 +44,8 @@ type UserListData struct {
 
 type RegisterResponseData struct {
 	UserID uint `json:"userId"`
+}
+
+type RefreshTokenRequest struct {
+	RefreshToken string `json:"refreshToken" binding:"required"`
 }

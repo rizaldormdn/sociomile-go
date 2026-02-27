@@ -41,24 +41,6 @@ docker-compose up --build
 Server berjalan di: `http://localhost:7001`  
 Swagger UI: `http://localhost:7001/swagger/index.html`
 
-### Tanpa Docker (Local Development)
-
-```bash
-# 1. Pastikan MySQL dan Redis sudah berjalan
-
-# 2. Install dependencies
-go mod tidy
-
-# 3. Copy & sesuaikan environment
-cp .env.example .env
-
-# 4. Import schema database
-mysql -u root -p sociomile < migrations/schema.sql
-
-# 5. Jalankan aplikasi
-go run main.go
-```
-
 ### Generate Swagger Docs (Opsional)
 
 ```bash
@@ -153,8 +135,8 @@ Role yang valid: `admin`, `agent`
 
 ### Channel (Simulasi Webhook)
 
-| Method | Endpoint           | Deskripsi                                   | Auth      | Rate Limit    |
-| ------ | ------------------ | ------------------------------------------- | --------- | ------------- |
+| Method | Endpoint           | Deskripsi                                   | Auth   | Rate Limit    |
+| ------ | ------------------ | ------------------------------------------- | ------ | ------------- |
 | POST   | `/channel/webhook` | Simulasi pesan masuk dari channel eksternal | Public | 100 req/menit |
 
 **Request body:**
@@ -176,6 +158,8 @@ Sistem akan otomatis:
 2. Mencari **conversation aktif** (status bukan `closed`) atau membuat conversation baru
 3. Menyimpan **pesan** ke conversation
 4. Mengirim **event** via WebSocket ke admin yang sedang online
+
+> **Catatan:** Customer diidentifikasi menggunakan kombinasi tiga field: `tenant_id` + `customer_external_id` + `channel`. Hal ini memungkinkan customer yang sama memiliki identitas terpisah di setiap channel — misalnya username `john_doe` di Instagram dan Telegram akan tercatat sebagai dua customer yang berbeda karena channel-nya berbeda.
 
 ---
 
@@ -201,7 +185,7 @@ Sistem akan otomatis:
 | `status`         | string | Filter: `open`, `assigned`, `closed`           |
 | `assigned_agent` | int    | Filter by agent ID (hanya berlaku untuk admin) |
 | `page`           | int    | Nomor halaman (default: 1)                     |
-| `limit`          | int    | Item per halaman (default: 10)       |
+| `limit`          | int    | Item per halaman (default: 10)                 |
 
 > **Catatan:** Role `agent` hanya melihat conversation yang di-assign ke mereka sendiri. Filter dari query diabaikan untuk role agent.
 
@@ -275,7 +259,7 @@ Status ticket yang valid: `open`, `in_progress`, `resolved`, `closed`
 
 | Method | Endpoint     | Deskripsi                           | Auth      |
 | ------ | ------------ | ----------------------------------- | --------- |
-| POST   | `/ws/ticket` | Dapatkan tiket sementara WebSocket  |  Bearer |
+| POST   | `/ws/ticket` | Dapatkan tiket sementara WebSocket  | Bearer    |
 | GET    | `/ws`        | Koneksi WebSocket menggunakan tiket | via tiket |
 
 **Cara koneksi WebSocket:**
@@ -304,38 +288,6 @@ Tiket WebSocket berlaku selama **30 detik** dan hanya bisa digunakan **sekali**.
 
 ---
 
-## Arsitektur
-
-```
-sociomile/
-├── main.go                        # Entry point
-├── internal/
-│   ├── app/                       # Bootstrap: inisialisasi dependency & wiring
-│   └── router/                    # Route registration & middleware setup
-├── middleware/                    # JWT auth, Role-based access, Logger, Rate limiter
-├── modules/                       # Domain modules (feature-based)
-│   ├── auth/
-│   │   ├── handler/               # HTTP handler layer
-│   │   ├── services/              # Business logic layer
-│   │   ├── repositories/          # Data access layer
-│   │   ├── interfaces/            # Abstraction/contract layer
-│   │   ├── models/                # GORM model
-│   │   └── dto/                   # Request & response struct
-│   ├── channel/                   # Simulasi webhook channel eksternal
-│   ├── conversation/              # Conversation & message management
-│   ├── ticket/                    # Ticket escalation & management
-│   ├── tenant/                    # Tenant management
-│   └── customer/                  # Customer model
-└── pkg/                           # Shared packages
-    ├── database/                  # MySQL connection (GORM) dengan retry logic
-    ├── events/                    # Pub/Sub event system & activity logger
-    ├── redis/                     # Redis client & config
-    ├── websocket/                 # Hub, Client, WebSocket handler
-    ├── response/                  # Standarisasi format HTTP response
-    ├── validator/                 # Custom error types
-    └── logger/                    # Structured logging (slog)
-```
-
 ### Pola Arsitektur Per Module
 
 Setiap module mengikuti **4-layer architecture**:
@@ -345,24 +297,24 @@ flowchart TB
     subgraph External
         A[HTTP Request]
     end
-    
+
     subgraph "Handler Layer"
         B[Handler<br/>Parse & Validate]
     end
-    
+
     subgraph "Service Layer"
         C[Service<br/>Business Logic]
         D[Event Publisher]
     end
-    
+
     subgraph "Repository Layer"
         E[Repository<br/>Data Access]
     end
-    
+
     subgraph "Database Layer"
         F[(MySQL)]
     end
-    
+
     A --> B
     B --> C
     C --> D
@@ -396,23 +348,25 @@ flowchart TD
     B -->|Generate| C[Redis UUID TTL 30s]
     C -->|Return| D[ticket_uuid]
     D -->|One-time use| A
-    
+
     A -->|GET /ws?ticket=UUID| E[WebSocket Server]
     E -->|Validate| C
     C -->|Valid + User Info| E
-    
+
     E -->|Upgrade| F[WebSocket Hub]
     F --> G[hub.register client]
     G --> H{Routing}
-    
+
     H -->|1| I[SendToUser userID]
     H -->|2| J[SendToRoleInTenant tenantID, role]
     H -->|3| K[SendToRoom conversationID]
-    
+
     I --> L[Client Receive Events]
     J --> L
     K --> L
 ```
+
+---
 
 ## Pendekatan Multi-Tenancy
 
@@ -450,37 +404,26 @@ SELECT * FROM users         WHERE tenant_id = ? AND id = ?
 
 **4. Untuk webhook** (tanpa JWT), `tenant_id` diambil dari request body.
 
-**5. Index database** dibuat pada kolom `tenant_id` di setiap tabel untuk performa query multi-tenant.
+**5. Composite index** dengan prefix `tenant_id` dibuat di setiap tabel agar semua query multi-tenant langsung hit index tanpa full scan:
+
+```sql
+-- Contoh di tabel conversations:
+KEY `idx_conv_tenant_status_msg`  (`tenant_id`, `status`, `last_message_at` DESC)
+KEY `idx_conv_tenant_agent_msg`   (`tenant_id`, `assigned_agent_id`, `last_message_at` DESC)
+
+-- Contoh di tabel tickets:
+KEY `idx_tickets_tenant_status`   (`tenant_id`, `status`)
+KEY `idx_tickets_tenant_created`  (`tenant_id`, `created_at` DESC)
+
+-- Contoh di tabel users:
+KEY `idx_users_tenant_role_status` (`tenant_id`, `role`, `status`)
+```
 
 ### Keamanan Isolasi
 
 - User dari tenant A **tidak bisa** mengakses data tenant B
 - Semua operasi CRUD melewati filter `tenant_id` di layer repository
 - Foreign key constraint menjaga integritas data dalam satu tenant
+- Validasi silang tenant dilakukan sebelum operasi kritis — contoh: assign agent memvalidasi bahwa agent berada di tenant yang sama dengan conversation
 
 ---
-
-## Asumsi dan Trade-off
-
-### Asumsi
-
-1. **Satu conversation aktif per customer** — jika customer mengirim pesan baru, sistem memakai conversation yang masih `open` atau `assigned`. Conversation baru dibuat hanya jika tidak ada yang aktif.
-
-2. **Agent hanya bisa reply conversation yang di-assign ke mereka** — admin bisa reply conversation mana pun dalam tenant yang sama.
-
-3. **Tenant management tidak memerlukan autentikasi** — endpoint dibiarkan publik untuk kemudahan setup awal. Dalam production seharusnya dilindungi.
-
-4. **WebSocket menggunakan one-time ticket** (bukan JWT langsung di query string) untuk menghindari token exposure di server log.
-
-5. **Deteksi "conversation baru"** pada channel service menggunakan threshold 1 menit dari `created_at` untuk trigger event `conversation.created` — pendekatan pragmatis karena waktu insert dan check sangat berdekatan.
-
-### Trade-off
-
-| Keputusan                                   | Alasan                                                | Konsekuensi                                                            |
-| ------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
-| **Shared schema multi-tenancy**             | Lebih sederhana diimplementasikan dan di-maintain     | Scaling per-tenant lebih sulit, risiko noisy neighbor pada query berat |
-| **Raw SQL di repository**                   | Kontrol penuh atas query, mudah optimasi dengan index | Lebih verbose; harus disiplin menggunakan parameterized query          |
-| **Redis opsional**                          | Aplikasi tetap jalan tanpa Redis                      | Rate limiting tidak aktif jika Redis down, tidak ada caching           |
-| **Unread count di kolom tabel**             | Menghindari COUNT query berat setiap list request     | Risiko inkonsistensi jika update gagal di tengah transaksi             |
-| **SELECT FOR UPDATE sebelum create ticket** | Mencegah race condition duplikat ticket               | Sedikit overhead query tambahan, tapi lebih aman                       |
-| **Activity log diproses di goroutine**      | Tidak memblokir request utama                         | Jika goroutine panic, log bisa hilang (sudah ada recover handler)      |

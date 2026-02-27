@@ -29,7 +29,6 @@ func saveTicket(ticket string, t wsTicket) {
 	ticketStore.mu.Lock()
 	ticketStore.data[ticket] = t
 	ticketStore.mu.Unlock()
-
 	time.AfterFunc(time.Until(t.ExpiresAt)+time.Second, func() {
 		ticketStore.mu.Lock()
 		delete(ticketStore.data, ticket)
@@ -40,18 +39,14 @@ func saveTicket(ticket string, t wsTicket) {
 func consumeTicket(ticket string) (wsTicket, bool) {
 	ticketStore.mu.Lock()
 	defer ticketStore.mu.Unlock()
-
 	t, ok := ticketStore.data[ticket]
 	if !ok {
 		return wsTicket{}, false
 	}
-
 	delete(ticketStore.data, ticket)
-
 	if time.Now().After(t.ExpiresAt) {
 		return wsTicket{}, false
 	}
-
 	return t, true
 }
 
@@ -111,19 +106,14 @@ func (h *WSHandler) WebSocket(c *gin.Context) {
 		Role:     t.Role,
 	}
 
+	// Register client ke hub
 	client.hub.register <- client
-
-	defer func() {
-		client.hub.unregister <- client
-	}()
-
 	go client.writePump()
 	client.readPump()
 }
 
 func (h *WSHandler) SubscribeToConversation(c *gin.Context) {
 	userID := middleware.GetUserIDFromContext(c.Request.Context())
-
 	conversationID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid conversation ID"})

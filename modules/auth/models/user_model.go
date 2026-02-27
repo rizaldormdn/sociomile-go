@@ -18,3 +18,12 @@ type User struct {
 	UpdatedAt  time.Time
 	Tenant     tenantModel.Tenant `gorm:"foreignKey:TenantID"`
 }
+
+type RefreshToken struct {
+	ID        uint      `gorm:"primaryKey"`
+	UserID    uint      `gorm:"not null;index"`
+	TenantID  uint      `gorm:"not null;index"`
+	Token     string    `gorm:"unique;not null"`
+	ExpiresAt time.Time `gorm:"not null"`
+	CreatedAt time.Time
+}

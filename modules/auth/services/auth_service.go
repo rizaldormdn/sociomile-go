@@ -2,9 +2,13 @@ package services
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"net/mail"
+	"sociomile/modules/auth/dto"
 	"sociomile/modules/auth/interfaces"
 	"sociomile/modules/auth/models"
 	"sociomile/pkg/events"
@@ -28,14 +32,20 @@ type AuthService struct {
 	authRepositoryInterface interfaces.AuthRepositoryInterface
 	jwtSecret               []byte
 	tokenTTL                time.Duration
+	RefreshTokenTTL         time.Duration
 	publisher               events.PublisherInterface
 }
 
-func NewAuthService(authRepositoryInterface interfaces.AuthRepositoryInterface, jwtSecret string, publisher events.PublisherInterface) *AuthService {
+func NewAuthService(
+	authRepositoryInterface interfaces.AuthRepositoryInterface,
+	jwtSecret string,
+	publisher events.PublisherInterface,
+) *AuthService {
 	return &AuthService{
 		authRepositoryInterface: authRepositoryInterface,
 		jwtSecret:               []byte(jwtSecret),
-		tokenTTL:                24 * time.Hour,
+		tokenTTL:                15 * time.Minute,
+		RefreshTokenTTL:         7 * 24 * time.Hour,
 		publisher:               publisher,
 	}
 }
@@ -112,6 +122,12 @@ func (s *AuthService) generateJWT(user *models.User) (string, error) {
 	return token.SignedString(s.jwtSecret)
 }
 
+func (s *AuthService) generateRefreshToken() string {
+	b := make([]byte, 32)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
 func (s *AuthService) hashPassword(password string) (string, error) {
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	return string(hash), err
@@ -128,7 +144,7 @@ func (s *AuthService) Register(
 		return 0, err
 	}
 
-	existingUser, err := s.authRepositoryInterface.FindByEmailAndTenant(ctx, email)
+	existingUser, err := s.authRepositoryInterface.FindByEmail(ctx, email)
 	if err != nil {
 		return 0, err
 	}
@@ -173,20 +189,36 @@ func (s *AuthService) Register(
 func (s *AuthService) Login(
 	ctx context.Context,
 	email, password string,
-) (string, error) {
+) (*dto.LoginResponseData, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 
-	user, err := s.authRepositoryInterface.FindByEmailAndTenant(ctx, email)
+	user, err := s.authRepositoryInterface.FindByEmail(ctx, email)
 	if err != nil || user == nil {
-		return "", validator.NewValidationError("Invalid Email or Password")
+		return nil, validator.NewValidationError("Invalid Email or Password")
 	}
 
 	if user.Status == "inactive" {
-		return "", validator.NewValidationError("Account is inactive")
+		return nil, validator.NewValidationError("Account is inactive")
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)); err != nil {
-		return "", validator.NewValidationError("Invalid Email or Password")
+		return nil, validator.NewValidationError("Invalid Password")
+	}
+	accessToken, err := s.generateJWT(user)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate access token: %w", err)
+	}
+
+	refreshToken := s.generateRefreshToken()
+	refreshTokenModel := &models.RefreshToken{
+		UserID:    user.ID,
+		TenantID:  user.TenantID,
+		Token:     refreshToken,
+		ExpiresAt: time.Now().Add(s.RefreshTokenTTL),
+	}
+
+	if err := s.authRepositoryInterface.CreateRefreshToken(ctx, refreshTokenModel); err != nil {
+		return nil, fmt.Errorf("failed to create refresh token: %w", err)
 	}
 
 	s.publisher.Publish(ctx, events.Event{
@@ -202,5 +234,17 @@ func (s *AuthService) Login(
 		},
 	})
 
-	return s.generateJWT(user)
+	return &dto.LoginResponseData{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+	}, nil
+}
+
+func (s *AuthService) FindAgent(ctx context.Context, tenantID uint) ([]dto.UserAgentData, error) {
+	agents, err := s.authRepositoryInterface.FindAgent(ctx, tenantID)
+	log.Printf("AuthService FindAgent: tenantID=%d, agents found=%d", tenantID, len(agents))
+	if err != nil {
+		return nil, err
+	}
+	return agents, nil
 }

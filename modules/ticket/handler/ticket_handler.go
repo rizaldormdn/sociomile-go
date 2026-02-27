@@ -37,9 +37,11 @@ func (h *TicketHandler) Escalate(c *gin.Context) {
 	tenantID := middleware.GetTenantIDFromContext(ctx)
 	agentID := middleware.GetUserIDFromContext(ctx)
 
+	actorID := middleware.GetUserIDFromContext(ctx)
+	actorRole := middleware.GetRoleFromContext(ctx)
+
 	conversationID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		slog.WarnContext(ctx, "Invalid conversation ID", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid conversation ID")
 		return
 	}
@@ -51,15 +53,9 @@ func (h *TicketHandler) Escalate(c *gin.Context) {
 		return
 	}
 
-	slog.InfoContext(ctx, "Escalating conversation to ticket",
-		"tenant_id", tenantID,
-		"conversation_id", conversationID,
-		"agent_id", agentID,
-		"title", req.Title,
-		"priority", req.Priority,
+	ticket, err := h.ticketService.Escalate(
+		ctx, tenantID, uint(conversationID), agentID, req, actorID, actorRole,
 	)
-
-	ticket, err := h.ticketService.Escalate(ctx, tenantID, uint(conversationID), agentID, req)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to escalate conversation", "error", err)
 		response.HandleError(c, err)
@@ -89,12 +85,6 @@ func (h *TicketHandler) GetAll(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
 
-	slog.InfoContext(ctx, "Fetching tickets",
-		"tenant_id", tenantID,
-		"page", page,
-		"limit", limit,
-	)
-
 	tickets, total, err := h.ticketService.GetAll(ctx, tenantID, page, limit)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to fetch tickets", "error", err)
@@ -119,41 +109,28 @@ func (h *TicketHandler) GetAll(c *gin.Context) {
 func (h *TicketHandler) UpdateStatus(c *gin.Context) {
 	ctx := c.Request.Context()
 	tenantID := middleware.GetTenantIDFromContext(ctx)
-	userID := middleware.GetUserIDFromContext(ctx)
-	role := middleware.GetRoleFromContext(ctx)
+	actorID := middleware.GetUserIDFromContext(ctx)
+	actorRole := middleware.GetRoleFromContext(ctx)
 
 	ticketID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		slog.WarnContext(ctx, "Invalid ticket ID", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid ticket ID")
 		return
 	}
 
 	var req dto.UpdateTicketStatusRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		slog.WarnContext(ctx, "Invalid request payload", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
 
-	slog.InfoContext(ctx, "Updating ticket status",
-		"tenant_id", tenantID,
-		"ticket_id", ticketID,
-		"user_id", userID,
-		"role", role,
-		"new_status", req.Status,
-	)
-
-	if err := h.ticketService.UpdateStatus(ctx, tenantID, uint(ticketID), userID, role, req.Status); err != nil {
+	if err := h.ticketService.UpdateStatus(
+		ctx, tenantID, uint(ticketID), actorID, actorRole, req.Status,
+	); err != nil {
 		slog.ErrorContext(ctx, "Failed to update ticket status", "error", err)
 		response.HandleError(c, err)
 		return
 	}
-
-	slog.InfoContext(ctx, "Ticket status updated successfully",
-		"ticket_id", ticketID,
-		"new_status", req.Status,
-	)
 
 	response.Success[any](c, "Ticket status updated", nil, nil)
 }

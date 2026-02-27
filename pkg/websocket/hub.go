@@ -121,15 +121,68 @@ func (h *Hub) unregisterClient(client *Client) {
 }
 
 func (h *Hub) broadcastToAll(message []byte) {
+	// kirim pesan, kumpulkan client yang perlu dihapus
 	h.mu.RLock()
-	defer h.mu.RUnlock()
-
+	toRemove := make([]*Client, 0)
 	for client := range h.clients {
 		select {
 		case client.send <- message:
 		default:
-			close(client.send)
-			delete(h.clients, client)
+			// Channel penuh, tandai untuk dihapus
+			toRemove = append(toRemove, client)
+		}
+	}
+	h.mu.RUnlock()
+
+	// hapus client yang gagal (butuh write lock)
+	if len(toRemove) > 0 {
+		h.mu.Lock()
+		for _, client := range toRemove {
+			// Cek lagi apakah client masih terdaftar
+			if _, ok := h.clients[client]; ok {
+				h.removeClientLocked(client)
+				slog.Warn("Client removed due to full buffer during broadcast",
+					"user_id", client.UserID,
+					"tenant_id", client.TenantID,
+				)
+			}
+		}
+		h.mu.Unlock()
+	}
+}
+
+// menghapus client dari semua index map.
+func (h *Hub) removeClientLocked(client *Client) {
+	delete(h.clients, client)
+	close(client.send)
+
+	if clients, ok := h.userConnections[client.UserID]; ok {
+		delete(clients, client)
+		if len(clients) == 0 {
+			delete(h.userConnections, client.UserID)
+		}
+	}
+
+	if clients, ok := h.tenantConnections[client.TenantID]; ok {
+		delete(clients, client)
+		if len(clients) == 0 {
+			delete(h.tenantConnections, client.TenantID)
+		}
+	}
+
+	if clients, ok := h.roleConnections[client.Role]; ok {
+		delete(clients, client)
+		if len(clients) == 0 {
+			delete(h.roleConnections, client.Role)
+		}
+	}
+
+	for roomID := range client.rooms {
+		if rooms, ok := h.rooms[roomID]; ok {
+			delete(rooms, client)
+			if len(rooms) == 0 {
+				delete(h.rooms, roomID)
+			}
 		}
 	}
 }

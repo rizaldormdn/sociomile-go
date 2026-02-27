@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sociomile/middleware"
 	"sociomile/modules/conversation/dto"
 	"sociomile/modules/conversation/interfaces"
 	"sociomile/pkg/events"
@@ -82,7 +81,10 @@ func (s *ConversationService) GetAll(
 	return items, total, nil
 }
 
-func (s *ConversationService) GetByID(ctx context.Context, tenantID, id uint) (*dto.ConversationDetailMessage, error) {
+func (s *ConversationService) GetByID(
+	ctx context.Context,
+	tenantID, id uint,
+) (*dto.ConversationDetailMessage, error) {
 	slog.InfoContext(ctx, "Fetching conversation detail",
 		"tenant_id", tenantID,
 		"conversation_id", id,
@@ -131,6 +133,8 @@ func (s *ConversationService) AgentReply(
 	ctx context.Context,
 	tenantID, conversationID, agentID uint,
 	message string,
+	actorID uint,
+	actorRole string,
 ) error {
 	if message == "" {
 		slog.WarnContext(ctx, "Empty message rejected", "agent_id", agentID)
@@ -161,8 +165,9 @@ func (s *ConversationService) AgentReply(
 		return ErrConversationClosed
 	}
 
-	role := middleware.GetRoleFromContext(ctx)
-	if role != "admin" {
+	// Admin boleh reply conversation mana pun dalam tenant
+	// Agent hanya boleh reply conversation yang di-assign ke mereka
+	if actorRole != "admin" {
 		if conversation.AssignedAgentID == nil || *conversation.AssignedAgentID != agentID {
 			slog.WarnContext(ctx, "Unauthorized agent reply attempt",
 				"agent_id", agentID,
@@ -183,9 +188,6 @@ func (s *ConversationService) AgentReply(
 		"agent_id", agentID,
 	)
 
-	actorID := middleware.GetUserIDFromContext(ctx)
-	actorRole := middleware.GetRoleFromContext(ctx)
-
 	s.publisher.Publish(ctx, events.Event{
 		TenantID:     tenantID,
 		EventType:    events.ConversationReplied,
@@ -203,9 +205,15 @@ func (s *ConversationService) AgentReply(
 	return nil
 }
 
+// AssignAgent meng-assign agent ke conversation.
+//
+// FIX: actorID dan actorRole diterima sebagai parameter eksplisit,
+// tidak lagi diambil dari context via middleware.
 func (s *ConversationService) AssignAgent(
 	ctx context.Context,
 	tenantID, conversationID, agentID uint,
+	actorID uint,
+	actorRole string,
 ) error {
 	slog.InfoContext(ctx, "Assigning agent to conversation",
 		"tenant_id", tenantID,
@@ -235,9 +243,6 @@ func (s *ConversationService) AssignAgent(
 		"agent_id", agentID,
 	)
 
-	actorID := middleware.GetUserIDFromContext(ctx)
-	actorRole := middleware.GetRoleFromContext(ctx)
-
 	s.publisher.Publish(ctx, events.Event{
 		TenantID:     tenantID,
 		EventType:    events.ConversationAssigned,
@@ -251,10 +256,16 @@ func (s *ConversationService) AssignAgent(
 	return nil
 }
 
+// UpdateStatus mengubah status conversation.
+//
+// FIX: actorID dan actorRole diterima sebagai parameter eksplisit,
+// tidak lagi diambil dari context via middleware.
 func (s *ConversationService) UpdateStatus(
 	ctx context.Context,
 	tenantID, conversationID uint,
 	status string,
+	actorID uint,
+	actorRole string,
 ) error {
 	slog.InfoContext(ctx, "Updating conversation status",
 		"tenant_id", tenantID,
@@ -281,9 +292,6 @@ func (s *ConversationService) UpdateStatus(
 		"new_status", status,
 	)
 
-	actorID := middleware.GetUserIDFromContext(ctx)
-	actorRole := middleware.GetRoleFromContext(ctx)
-
 	s.publisher.Publish(ctx, events.Event{
 		TenantID:     tenantID,
 		EventType:    events.ConversationStatusChanged,
@@ -297,7 +305,10 @@ func (s *ConversationService) UpdateStatus(
 	return nil
 }
 
-func (s *ConversationService) MarkAsRead(ctx context.Context, tenantID, conversationID uint) error {
+func (s *ConversationService) MarkAsRead(
+	ctx context.Context,
+	tenantID, conversationID uint,
+) error {
 	slog.InfoContext(ctx, "Marking conversation as read",
 		"tenant_id", tenantID,
 		"conversation_id", conversationID,

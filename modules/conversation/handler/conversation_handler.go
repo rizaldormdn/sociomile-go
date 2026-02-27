@@ -44,14 +44,6 @@ func (h *ConversationHandler) GetAll(c *gin.Context) {
 		return
 	}
 
-	slog.InfoContext(ctx, "Listing conversations",
-		"tenant_id", tenantID,
-		"user_id", userID,
-		"role", role,
-		"page", req.Page,
-		"limit", req.Limit,
-	)
-
 	items, total, err := h.conversationService.GetAll(ctx, tenantID, userID, req, role)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to list conversations", "error", err)
@@ -76,19 +68,12 @@ func (h *ConversationHandler) GetByID(c *gin.Context) {
 
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		slog.WarnContext(ctx, "Invalid conversation ID", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid conversation ID")
 		return
 	}
 
-	slog.InfoContext(ctx, "Fetching conversation detail",
-		"tenant_id", tenantID,
-		"conversation_id", id,
-	)
-
 	conversation, err := h.conversationService.GetByID(ctx, tenantID, uint(id))
 	if err != nil {
-		slog.ErrorContext(ctx, "Failed to fetch conversation detail", "error", err)
 		response.HandleError(c, err)
 		return
 	}
@@ -112,29 +97,24 @@ func (h *ConversationHandler) AgentReply(c *gin.Context) {
 	tenantID := middleware.GetTenantIDFromContext(ctx)
 	agentID := middleware.GetUserIDFromContext(ctx)
 
+	actorID := middleware.GetUserIDFromContext(ctx)
+	actorRole := middleware.GetRoleFromContext(ctx)
+
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		slog.WarnContext(ctx, "Invalid conversation ID", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid conversation ID")
 		return
 	}
 
 	var req dto.AgentReplyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		slog.WarnContext(ctx, "Invalid request payload", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
 
-	slog.InfoContext(ctx, "Agent sending reply",
-		"tenant_id", tenantID,
-		"conversation_id", id,
-		"agent_id", agentID,
-		"message_length", len(req.Message),
-	)
-
-	if err := h.conversationService.AgentReply(ctx, tenantID, uint(id), agentID, req.Message); err != nil {
-		slog.ErrorContext(ctx, "Failed to send agent reply", "error", err)
+	if err := h.conversationService.AgentReply(
+		ctx, tenantID, uint(id), agentID, req.Message, actorID, actorRole,
+	); err != nil {
 		response.HandleError(c, err)
 		return
 	}
@@ -151,33 +131,28 @@ func (h *ConversationHandler) AgentReply(c *gin.Context) {
 // @Param       request body dto.AssignAgentRequest true "Assign request"
 // @Success     200 {object} response.DataWrapper[any]
 // @Failure     400 {object} response.DataWrapper[any]
-// @Router      /conversations/{id}/assign [post]
+// @Router      /conversations/{id}/assign [patch]
 func (h *ConversationHandler) AssignAgent(c *gin.Context) {
 	ctx := c.Request.Context()
 	tenantID := middleware.GetTenantIDFromContext(ctx)
+	actorID := middleware.GetUserIDFromContext(ctx)
+	actorRole := middleware.GetRoleFromContext(ctx)
 
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		slog.WarnContext(ctx, "Invalid conversation ID", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid conversation ID")
 		return
 	}
 
 	var req dto.AssignAgentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		slog.WarnContext(ctx, "Invalid request payload", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
 
-	slog.InfoContext(ctx, "Assigning agent to conversation",
-		"tenant_id", tenantID,
-		"conversation_id", id,
-		"agent_id", req.AgentID,
-	)
-
-	if err := h.conversationService.AssignAgent(ctx, tenantID, uint(id), req.AgentID); err != nil {
-		slog.ErrorContext(ctx, "Failed to assign agent", "error", err)
+	if err := h.conversationService.AssignAgent(
+		ctx, tenantID, uint(id), req.AgentID, actorID, actorRole,
+	); err != nil {
 		response.HandleError(c, err)
 		return
 	}
@@ -198,35 +173,29 @@ func (h *ConversationHandler) AssignAgent(c *gin.Context) {
 func (h *ConversationHandler) UpdateStatus(c *gin.Context) {
 	ctx := c.Request.Context()
 	tenantID := middleware.GetTenantIDFromContext(ctx)
+	actorID := middleware.GetUserIDFromContext(ctx)
+	actorRole := middleware.GetRoleFromContext(ctx)
 
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		slog.WarnContext(ctx, "Invalid conversation ID", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid conversation ID")
 		return
 	}
 
 	var req dto.ConversationUpdateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		slog.WarnContext(ctx, "Invalid request payload", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
 
 	if req.Status == nil {
-		slog.WarnContext(ctx, "Status is required")
 		response.ErrorWithCode(c, http.StatusBadRequest, "Status is required")
 		return
 	}
 
-	slog.InfoContext(ctx, "Updating conversation status",
-		"tenant_id", tenantID,
-		"conversation_id", id,
-		"new_status", *req.Status,
-	)
-
-	if err := h.conversationService.UpdateStatus(ctx, tenantID, uint(id), *req.Status); err != nil {
-		slog.ErrorContext(ctx, "Failed to update status", "error", err)
+	if err := h.conversationService.UpdateStatus(
+		ctx, tenantID, uint(id), *req.Status, actorID, actorRole,
+	); err != nil {
 		response.HandleError(c, err)
 		return
 	}
@@ -247,18 +216,11 @@ func (h *ConversationHandler) MarkAsRead(c *gin.Context) {
 
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
-		slog.WarnContext(ctx, "Invalid conversation ID", "error", err)
 		response.ErrorWithCode(c, http.StatusBadRequest, "Invalid conversation ID")
 		return
 	}
 
-	slog.InfoContext(ctx, "Marking conversation as read",
-		"tenant_id", tenantID,
-		"conversation_id", id,
-	)
-
 	if err := h.conversationService.MarkAsRead(ctx, tenantID, uint(id)); err != nil {
-		slog.ErrorContext(ctx, "Failed to mark as read", "error", err)
 		response.HandleError(c, err)
 		return
 	}

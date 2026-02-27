@@ -7,7 +7,6 @@ import (
 	"sociomile/modules/channel/interfaces"
 	conversationModel "sociomile/modules/conversation/models"
 	"sociomile/pkg/events"
-	"time"
 )
 
 type ChannelService struct {
@@ -15,7 +14,10 @@ type ChannelService struct {
 	publisher                  events.PublisherInterface
 }
 
-func NewChannelService(channelRepositoryInterface interfaces.ChannelRepositoryInterface, publisher events.PublisherInterface) *ChannelService {
+func NewChannelService(
+	channelRepositoryInterface interfaces.ChannelRepositoryInterface,
+	publisher events.PublisherInterface,
+) *ChannelService {
 	return &ChannelService{
 		channelRepositoryInterface: channelRepositoryInterface,
 		publisher:                  publisher,
@@ -25,13 +27,15 @@ func NewChannelService(channelRepositoryInterface interfaces.ChannelRepositoryIn
 func (s *ChannelService) HandleIncomingMessage(ctx context.Context, req dto.WebhookRequest) (*dto.WebhookResponse, error) {
 	customer, err := s.channelRepositoryInterface.FindOrCreateCustomer(ctx, req.TenantID, req)
 	if err != nil {
-		slog.Error("[ChannelService] FindOrCreateCustomer failed", "error", err)
+		slog.ErrorContext(ctx, "[ChannelService] FindOrCreateCustomer failed", "error", err)
 		return nil, err
 	}
 
-	conversation, err := s.channelRepositoryInterface.FindOrCreateConversation(ctx, customer.TenantID, customer.ID)
+	conversation, isNew, err := s.channelRepositoryInterface.FindOrCreateConversation(
+		ctx, customer.TenantID, customer.ID,
+	)
 	if err != nil {
-		slog.Error("[ChannelService] FindOrCreateConversation failed", "error", err)
+		slog.ErrorContext(ctx, "FindOrCreateConversation failed", "error", err)
 		return nil, err
 	}
 
@@ -45,7 +49,7 @@ func (s *ChannelService) HandleIncomingMessage(ctx context.Context, req dto.Webh
 	}
 
 	if err := s.channelRepositoryInterface.CreateMessage(ctx, message); err != nil {
-		slog.Error("[ChannelService] CreateMessage failed", "error", err)
+		slog.ErrorContext(ctx, "CreateMessage failed", "error", err)
 		return nil, err
 	}
 
@@ -63,7 +67,7 @@ func (s *ChannelService) HandleIncomingMessage(ctx context.Context, req dto.Webh
 		},
 	})
 
-	if conversation.CreatedAt.After(time.Now().Add(-1 * time.Minute)) {
+	if isNew {
 		s.publisher.Publish(ctx, events.Event{
 			TenantID:     req.TenantID,
 			EventType:    events.ConversationCreated,

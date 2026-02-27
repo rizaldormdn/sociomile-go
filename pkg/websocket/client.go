@@ -49,7 +49,10 @@ func (c *Client) readPump() {
 	for {
 		_, message, err := c.conn.ReadMessage()
 		if err != nil {
-			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+			if websocket.IsUnexpectedCloseError(err,
+				websocket.CloseGoingAway,
+				websocket.CloseAbnormalClosure,
+			) {
 				slog.Warn("WebSocket read error",
 					"user_id", c.UserID,
 					"error", err,
@@ -57,7 +60,6 @@ func (c *Client) readPump() {
 			}
 			break
 		}
-
 		c.handleMessage(message)
 	}
 }
